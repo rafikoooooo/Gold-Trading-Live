@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gold Trading Live</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  :root{--bg:#0b0b0b;--gold:#d4af37;--muted:#bfbfbf}
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--gold)}
+  .app{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+  .brand{font-weight:700;font-size:20px;margin-bottom:18px;letter-spacing:1px}
+  .card{width:100%;max-width:420px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:14px;padding:26px;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,0.6)}
+  .signal{font-size:28px;font-weight:700;margin:6px 0}
+  .time{color:var(--muted);font-size:13px;margin-bottom:14px}
+  .refresh{background:transparent;border:1px solid rgba(212,175,55,0.18);color:var(--gold);padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:600}
+  .small{font-size:13px;color:var(--muted);margin-top:12px}
+  .ad{height:60px;margin-top:18px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+  .placeholder{color:var(--muted)}
+  .footer{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:center}
+  a.link{color:var(--muted);text-decoration:none;font-size:12px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="brand">Gold Trading Live</div>
+  <div class="card" role="main" aria-live="polite">
+    <div id="signal" class="signal">--</div>
+    <div id="time" class="time">Last update: --</div>
+    <button id="refreshBtn" class="refresh" aria-label="Refresh Signal">Refresh Signal</button>
+    <div id="status" class="small">Tip: publish your Google Sheet as CSV and paste the URL in config.js</div>
+    <div class="ad" id="ad">Ad Banner Placeholder</div>
+  </div>
+</div>
+<div class="footer">
+  <a class="link" href="#" id="installLink">Install app</a>
+</div>
+
+<script src="config.js"></script>
+<script>
+async function fetchSignal(){
+  const signalEl = document.getElementById('signal');
+  const timeEl = document.getElementById('time');
+  const statusEl = document.getElementById('status');
+  if(!window.SHEET_CSV_URL || window.SHEET_CSV_URL.includes('REPLACE_WITH')){
+    statusEl.textContent = "Please edit config.js to add your published Google Sheet CSV URL.";
+    signalEl.textContent = "--";
+    timeEl.textContent = "Last update: --";
+    return;
+  }
+  try{
+    statusEl.textContent = "Updating...";
+    const resp = await fetch(window.SHEET_CSV_URL);
+    if(!resp.ok) throw new Error("HTTP "+resp.status);
+    const text = await resp.text();
+    const rows = text.trim().split('\n').map(r=>r.split(','));
+    let sig = "--";
+    for(let i=1;i<rows.length;i++){
+      if(rows[i][0] && rows[i][0].trim()!==""){
+        sig = rows[i][0].replace(/"/g,'').trim();
+        break;
+      }
+    }
+    signalEl.textContent = sig;
+    const now = new Date();
+    timeEl.textContent = "Last update: "+ now.toLocaleString();
+    statusEl.textContent = "";
+  }catch(err){
+    statusEl.textContent = "Update failed: "+err.message;
+    signalEl.textContent = "--";
+    timeEl.textContent = "Last update: --";
+  }
+}
+
+document.getElementById('refreshBtn').addEventListener('click', fetchSignal);
+fetchSignal();
+
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installLink').style.display = 'inline-block';
+});
+
+document.getElementById('installLink').addEventListener('click', async (e)=>{
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    document.getElementById('installLink').style.display='none';
+  } else {
+    alert('If using Android, open the browser menu and choose "Add to Home screen".');
+  }
+});
+</script>
+</body>
+</html>
